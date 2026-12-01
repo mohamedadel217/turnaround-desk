@@ -1,0 +1,13 @@
+spring:
+  application.name: turnaround-desk
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/turnaround}
+    username: ${DB_USER:turnaround}
+    password: ${DB_PASSWORD:}
+  sql.init.mode: always
+server:
+  error.include-message: never
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
