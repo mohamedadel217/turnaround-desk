@@ -1,0 +1,31 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on: [api]
+  api:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/turnaround
+      DB_USER: turnaround
+      DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: turnaround
+      POSTGRES_USER: turnaround
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+    volumes: [incidents:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "turnaround", "-d", "turnaround"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  incidents:

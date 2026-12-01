@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+**/.gradle
+**/build
+**/node_modules
+**/dist
+**/test-results
+ops
+docs
