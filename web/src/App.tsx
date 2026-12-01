@@ -33,6 +33,7 @@ export function App() {
   const [detailError, setDetailError] = useState('');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -104,7 +105,7 @@ export function App() {
     <main>
       <section className="hero"><div><p className="eyebrow">SHIFT WORKSPACE</p><h1>Incident queue</h1>
         <p>Track ground issues from first report to resolution.</p></div>
-        <button className="primary" disabled={saving} onClick={() => { setEditing(true); setNotice(''); }}>＋ Report incident</button>
+        <button className="primary" disabled={saving || creating || editing} onClick={() => { setEditing(true); setNotice(''); }}>＋ Report incident</button>
       </section>
       <section className="summary" aria-label="Queue summary">
         {cards.map(([key, label]) => <div className={key === 'urgent' ? 'urgent' : ''} key={key}>
@@ -132,7 +133,7 @@ export function App() {
             : loading ? <p className="message" role="status">Loading incidents…</p>
             : !page?.items.length ? <p className="message">{offset ? 'No cases on this page.' : 'No cases match these filters.'}</p>
             : <ul className="queue">{page.items.map(incident => <li key={incident.id}>
-              <button className="queue-item" disabled={saving} aria-pressed={selection === incident.id && !editing}
+              <button className="queue-item" disabled={saving || creating} aria-pressed={selection === incident.id && !editing}
                 onClick={() => select(incident.id)}>
                 <span><strong>{incident.title}</strong><small>{incident.flight} · {incident.airport}</small></span>
                 <span className={`pill ${incident.severity.toLowerCase()}`}>{incident.severity.toLowerCase()}</span>
@@ -145,7 +146,7 @@ export function App() {
         </section>
 
         <aside className="panel detail" aria-label={editing ? 'Report incident' : 'Case details'}>
-          {editing ? <NewIncident onCancel={() => setEditing(false)} onCreated={incident => {
+          {editing ? <NewIncident submitting={creating} onSubmitting={setCreating} onCancel={() => setEditing(false)} onCreated={incident => {
             setDetail(incident); setSelection(incident.id); setEditing(false); setOffset(0); setNotice('Incident reported.'); reload();
           }} />
             : <><h2>Case details</h2>
@@ -171,22 +172,26 @@ export function App() {
   </>;
 }
 
-function NewIncident({ onCancel, onCreated }: { onCancel: () => void; onCreated: (incident: Incident) => void }) {
-  const [submitting, setSubmitting] = useState(false);
+function NewIncident({ onCancel, onCreated, submitting, onSubmitting }: {
+  onCancel: () => void;
+  onCreated: (incident: Incident) => void;
+  submitting: boolean;
+  onSubmitting: (value: boolean) => void;
+}) {
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    setSubmitting(true); setError(''); setFields({});
+    onSubmitting(true); setError(''); setFields({});
     try {
       onCreated(await api<Incident>('/api/incidents', json('POST', data)));
     } catch (failure) {
       setError(errorMessage(failure));
       if (failure instanceof ApiError) setFields(failure.fields);
     } finally {
-      setSubmitting(false);
+      onSubmitting(false);
     }
   }
   const fieldError = (name: string) => fields[name] && <small className="field-error" id={`${name}-error`}>{fields[name]}</small>;
