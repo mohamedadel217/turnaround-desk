@@ -18,12 +18,16 @@ const call = (path, method, body) => fetch(base + path, {
   signal: AbortSignal.timeout(8000),
 });
 assert.equal((await call('/')).status, 200);
+assert.equal((await call('/api/incidents?' + new URLSearchParams({ q: 'a' + String.fromCharCode(0) + 'b' }))).status, 400);
 const title = 'Smoke ' + randomUUID();
 const response = await call('/api/incidents', 'POST', {
   title, flight: 'ZX204', airport: 'LIS', description: 'Synthetic smoke check.', severity: 'HIGH',
 });
 assert.equal(response.status, 201);
 const location = response.headers.get('Location');
+const created = await response.json();
+const persisted = await (await call(location)).json();
+assert.equal(persisted.createdAt, created.createdAt);
 const statuses = await Promise.all([0, 0].map(revision =>
   call(location + '/status', 'PATCH', { revision, status: 'IN_PROGRESS' }).then(reply => reply.status)));
 assert.deepEqual(statuses.sort(), [200, 409]);

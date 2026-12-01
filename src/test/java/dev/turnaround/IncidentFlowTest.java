@@ -1,5 +1,6 @@
 package dev.turnaround;
 
+import com.jayway.jsonpath.JsonPath;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -53,6 +54,32 @@ class IncidentFlowTest {
                                 """))
                 .andExpect(status().isConflict());
         api.perform(get(resource)).andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void rejectsValuesPostgresCannotStoreAsValidationErrors() throws Exception {
+        api.perform(post("/api/incidents").contentType(APPLICATION_JSON)
+                        .content("""
+                                {"title":"Bad\\u0000title","flight":"Z","airport":"LIS","description":"Check.","severity":"LOW"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.title").value("must not contain null characters"))
+                .andExpect(jsonPath("$.fields.flight").value("must be a flight number such as ZX204"));
+        api.perform(get("/api/incidents").param("q", "a\u0000b"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void createResponseMatchesThePersistedCase() throws Exception {
+        var created = api.perform(post("/api/incidents").contentType(APPLICATION_JSON)
+                        .content("""
+                                {"title":"Stand blocked","flight":"ZX204","airport":"LIS","description":"Tow pending.","severity":"LOW"}
+                                """))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String createdAt = JsonPath.read(created.getContentAsString(), "$.createdAt");
+        api.perform(get(created.getHeader("Location")))
+                .andExpect(jsonPath("$.createdAt").value(createdAt))
+                .andExpect(jsonPath("$.updatedAt").value(createdAt));
     }
 
     @Test

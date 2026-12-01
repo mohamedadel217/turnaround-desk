@@ -2,6 +2,7 @@ package dev.turnaround.incident;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,7 @@ class IncidentService {
     }
 
     Incident create(IncidentApi.Create request) {
-        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        var now = now();
         var incident = new Incident(UUID.randomUUID(), request.title().strip(),
                 request.flight().toUpperCase(Locale.ROOT), request.airport().toUpperCase(Locale.ROOT),
                 request.description().strip(), request.severity(), Incident.Status.OPEN, 0, now, now);
@@ -39,10 +40,15 @@ class IncidentService {
         if (!incident.status().canAdvanceTo(request.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That status change is not allowed.");
         }
-        if (!store.advance(id, request.revision(), request.status(), OffsetDateTime.now(ZoneOffset.UTC))) {
+        if (!store.advance(id, request.revision(), request.status(), now())) {
             throw stale();
         }
         return get(id);
+    }
+
+    /** Matches PostgreSQL timestamp precision so the create response equals what later reads return. */
+    private static OffsetDateTime now() {
+        return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
     }
 
     private ResponseStatusException stale() {

@@ -22,7 +22,7 @@ class IncidentApi {
     @GetMapping("/incidents")
     Page list(@RequestParam(required = false) Incident.Status status,
               @RequestParam(required = false) Incident.Severity severity,
-              @RequestParam(defaultValue = "") @Size(max = 100) String q,
+              @RequestParam(defaultValue = "") @Size(max = 100) @Pattern(regexp = NO_NUL) String q,
               @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int offset) {
         var results = store.list(status, severity, q, 13, offset);
         return new Page(results.stream().limit(12).toList(), results.size() > 12);
@@ -49,10 +49,15 @@ class IncidentApi {
         return service.advance(id, request);
     }
 
-    record Create(@NotBlank @Size(max = 120) String title,
-                  @NotBlank @Pattern(regexp = "[A-Za-z0-9]{2,3}[0-9]{1,4}[A-Za-z]?") String flight,
-                  @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String airport,
-                  @NotBlank @Size(max = 1000) String description,
+    /** PostgreSQL rejects NUL in text values, so it must fail validation rather than surface as a 500. */
+    static final String NO_NUL = "[^\\x00]*";
+    static final String NO_NUL_MESSAGE = "must not contain null characters";
+
+    record Create(@NotBlank @Size(max = 120) @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE) String title,
+                  @NotBlank @Pattern(regexp = "[A-Za-z0-9]{2,3}[0-9]{1,4}[A-Za-z]?",
+                          message = "must be a flight number such as ZX204") String flight,
+                  @NotBlank @Pattern(regexp = "[A-Za-z]{3}", message = "must be a three-letter airport code") String airport,
+                  @NotBlank @Size(max = 1000) @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE) String description,
                   @NotNull Incident.Severity severity) {}
 
     record Advance(@NotNull Incident.Status status, @NotNull @PositiveOrZero Integer revision) {}
