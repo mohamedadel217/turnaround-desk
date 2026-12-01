@@ -1,0 +1,14 @@
+.gradle/
+build/
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+*.iml
+data/
+playwright-report/
+test-results/
